@@ -1,0 +1,118 @@
+# leanstep
+
+Checks a Go implementation against its Lean spec in CI, one sequence of events
+at a time. The Lean side is the step function your theorems are about,
+compiled and run. The Go side is your real code.
+
+```
+Go and Lean differ after 2 events
+  1. {"add":{"n":1}}
+  2. {"take":{"n":1}}
+  Go:   {"left":1,"ok":false}
+  Lean: {"left":0,"ok":true}
+```
+
+leanstep is a command, not a dependency: `go.mod`, `lakefile.toml` and the spec
+stay as they are. It is written in Go and Lean with nothing but their standard
+libraries.
+
+## Use
+
+Two kinds of files go into `spec/_leanstep`. Go ignores directories that start
+with `_`, so your usual builds and tests do not see them.
+
+```
+go.mod
+stock.go
+spec/
+  lakefile.toml
+  lean-toolchain
+  Stock.lean
+  _leanstep/
+    Main.lean              which step functions to run
+    stock_steps_test.go    how to run the events on the Go code
+```
+
+`Main.lean` gives a start state and a step from a state and an event to the
+next state and an answer:
+
+```lean
+import LeanStep
+import Stock
+
+deriving instance Lean.FromJson for Event
+deriving instance Lean.ToJson for Answer
+
+def main : List String → IO UInt32
+  | ["stock"] => LeanStep.serve 0 step
+  | args => do IO.eprintln s!"unknown model {args}"; return 1
+```
+
+It can hold several models. The arguments of `Start` pick one.
+
+A test belongs to the package at the same path in the module, so
+`spec/_leanstep/internal/stock/steps_test.go` is a test of `internal/stock` and
+can use what that package does not export:
+
+```go
+func TestStockSteps(t *testing.T) {
+	leanstep.All(t, leanstep.Start(t, "stock"), 5, events, replay)
+}
+```
+
+- `All` tries every sequence up to a length, shortest first. It suits a few
+  events without arguments.
+- `Random` tries sequences from a generator and shortens the first failure.
+- `replay` runs a sequence on the real implementation, each time from its start
+  state, and returns one answer per event. It must not change the events.
+
+Then run this next to `go.mod`, with Go and Lean installed:
+
+```sh
+go run github.com/Koki-Taniguchi/leanstep/cmd/leanstep@v0.1.0
+```
+
+If the spec is not in `spec`, pass its directory as the argument. [example](example)
+is a complete project.
+
+## In GitHub Actions
+
+```yaml
+steps:
+  - uses: actions/checkout@v7
+  - uses: actions/setup-go@v7
+    with:
+      go-version-file: go.mod
+  - uses: leanprover/lean-action@v1
+    with:
+      lake-package-directory: spec
+  - run: go run github.com/Koki-Taniguchi/leanstep/cmd/leanstep@v0.1.0
+```
+
+The command also fails if Lean is missing, the model does not build, there are no
+tests, or a test is skipped or compares nothing.
+
+## Events and answers
+
+They go through `encoding/json` and have to look like what Lean derives: a
+constructor without arguments is `"clear"`, one with arguments is
+`{"add":{"n":1}}`, and `none` is `null`. An empty Go list has to be `[]`, not
+nil.
+
+## Modules
+
+Dependencies come from the module cache, also where the module has a `vendor`
+directory. In a workspace, set `GOWORK=off`.
+
+## What it does not tell
+
+- The comparison covers the sequences it ran. What holds for all of them is up
+  to your theorems.
+- Events run one after another. Interleavings of concurrent calls are not tried.
+- Shortening drops events and leaves their arguments as they are.
+- `go build` and `go vet` do not see `_leanstep`. If a change breaks a test
+  there, only leanstep tells.
+
+## License
+
+[BSD 3-Clause](LICENSE)
