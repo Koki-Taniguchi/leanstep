@@ -60,6 +60,7 @@ func TestCommandFails(t *testing.T) {
 		"skipped test":    {steps, "\tevents := ", "\tt.Skip()\n\tevents := ", "a test of ./. was skipped"},
 		"skipped subtest": {steps, "\tevents := ", "\tt.Run(\"a\", func(t *testing.T) { t.Skip() })\n\tevents := ", "a test of ./. was skipped"},
 		"other test":      {steps, "func TestStockSteps", "func Test在庫(t *testing.T) {}\n\nfunc TestStockSteps", "Test在庫 of ./. compared nothing"},
+		"same name":       {"spec/_leanstep/other_test.go", "", "package stock_test\n\nimport \"testing\"\n\nfunc TestStockSteps(t *testing.T) {}\n", "TestStockSteps is twice in"},
 		"left out test":   {steps, "package stock\n", "//go:build never\n\npackage stock\n", "TestStockSteps of ./. compared nothing"},
 		"name in use":     {"stock_steps_test.go", "", "package stock\n", "would hide a file of the module"},
 	} {

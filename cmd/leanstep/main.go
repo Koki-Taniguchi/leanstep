@@ -10,6 +10,10 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"go/ast"
+	"go/parser"
+	"go/token"
+	"go/types"
 	"io"
 	"io/fs"
 	"maps"
@@ -19,6 +23,8 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/Koki-Taniguchi/leanstep"
 )
@@ -96,7 +102,26 @@ root = "Main"
 	return filepath.Join(work, ".lake", "build", "bin", "model"), nil
 }
 
-var testName = regexp.MustCompile(`(?m)^func (Test(?:[^\p{Ll}(\[][^(\[]*)?)\(`)
+// testNames returns the tests in a file, as go test sees them.
+func testNames(path string) (names []string, err error) {
+	file, err := parser.ParseFile(token.NewFileSet(), path, nil, parser.SkipObjectResolution)
+	if err != nil {
+		return nil, err
+	}
+	for _, d := range file.Decls {
+		f, ok := d.(*ast.FuncDecl)
+		if !ok || f.Recv != nil || len(f.Type.Params.List) != 1 {
+			continue
+		}
+		rest, ok := strings.CutPrefix(f.Name.Name, "Test")
+		first, _ := utf8.DecodeRuneInString(rest)
+		// TestMain takes a *testing.M.
+		if ok && !unicode.IsLower(first) && strings.HasSuffix(types.ExprString(f.Type.Params.List[0].Type), "T") {
+			names = append(names, f.Name.Name)
+		}
+	}
+	return names, nil
+}
 
 // test runs the tests below dir as if they were in the module at root.
 func test(root, dir, work, model string) error {
@@ -114,12 +139,14 @@ func test(root, dir, work, model string) error {
 			return fmt.Errorf("%s would hide a file of the module", path)
 		}
 		overlay[filepath.Join(root, rel)] = path
-		src, err := os.ReadFile(path)
 		pkg := "./" + filepath.ToSlash(filepath.Dir(rel))
-		for _, m := range testName.FindAllSubmatch(src, -1) {
-			if name := string(m[1]); name != "TestMain" {
-				tests[pkg] = append(tests[pkg], name)
+		names, err := testNames(path)
+		for _, name := range names {
+			// Both package p and p_test may have it, with the same output.
+			if slices.Contains(tests[pkg], name) {
+				return fmt.Errorf("%s is twice in %s", name, pkg)
 			}
+			tests[pkg] = append(tests[pkg], name)
 		}
 		return err
 	})
