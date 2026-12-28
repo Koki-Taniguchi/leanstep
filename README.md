@@ -69,7 +69,7 @@ func TestStockSteps(t *testing.T) {
 Then run this next to `go.mod`, with Go and Lean installed:
 
 ```sh
-go run github.com/Koki-Taniguchi/leanstep/cmd/leanstep@v0.1.0
+go run github.com/Koki-Taniguchi/leanstep/cmd/leanstep@v0.2.0
 ```
 
 If the spec is not in `spec`, pass its directory as the argument. [example](example)
@@ -86,11 +86,55 @@ steps:
   - uses: leanprover/lean-action@v1
     with:
       lake-package-directory: spec
-  - run: go run github.com/Koki-Taniguchi/leanstep/cmd/leanstep@v0.1.0
+  - run: go run github.com/Koki-Taniguchi/leanstep/cmd/leanstep@v0.2.0
 ```
 
 The command also fails if Lean is missing, the model does not build, there are no
 tests, or a test is skipped or compares nothing.
+
+## What has to be compared
+
+A comparison is worth little if it leaves out what was added last. So the command
+fails, too, if
+
+- the spec has a step function that no model of a test uses.
+- the spec changes a structure with functions of their own, so that no type lists
+  the operations. leanstep cannot tell whether all of them were tried, and
+  proposes a step function:
+
+  ```
+  Stock: Door is changed by Door.widen, Door.close, but no type lists these operations, so
+  nothing can tell whether a test tried them all. Make them one step function:
+
+  inductive DoorEvent where
+    | widen (n : Nat)
+    | close
+
+  def Door.step (s : Door) : DoorEvent → Door
+    | .widen n => Door.widen s n
+    | .close => Door.close s
+  ```
+
+- no sequence used one of the operations of the spec. An event of the model can wrap
+  them, for example together with a configuration.
+- no answer depended on the events before it, so the order was not tried.
+- the Go code has an operation that no sequence ran: an exported method of a type
+  whose methods the tests call, or a case of a `switch` on a parameter of a function
+  that they call.
+
+If something does not have to be compared, say why, in `Main.lean` or in a test:
+
+```lean
+def skipped := LeanStep.notCompared "a table covers it" @Door.step
+```
+
+```go
+var _ = leanstep.NotCompared("only reads", (*Stock).Left)
+```
+
+`(*Reader)(nil)` stands for the methods of the interface `Reader`, on the types that
+the tests of the same package use. An excuse for a function that no longer exists
+does not build.
 
 ## Writing a spec
 
@@ -127,6 +171,10 @@ directory. In a workspace, set `GOWORK=off`.
   to your theorems.
 - Events run one after another. Interleavings of concurrent calls are not tried.
 - Shortening drops events and leaves their arguments as they are.
+- Not everything that is left out is noticed. In Go, that is a new function that is
+  not a method, an unexported method, or a branch with `if`. In the spec, it is a
+  relation, a private function, or a function without a type for its operations
+  whose state is not a structure or is a part of a larger one.
 - `go build` and `go vet` do not see `_leanstep`. If a change breaks a test
   there, only leanstep tells.
 

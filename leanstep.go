@@ -48,9 +48,30 @@ func Start(t testing.TB, args ...string) *Model {
 	}
 	t.Cleanup(func() {
 		m.in.Close()
+		last, _ := m.out.ReadBytes('\n')
 		m.cmd.Wait()
+		if path := os.Getenv("LEANSTEP_SEEN"); path != "" && !t.Failed() {
+			if err := report(path, args, last); err != nil {
+				t.Error(err)
+			}
+		}
 	})
 	return m
+}
+
+// report keeps what the model says in the end about all it was asked.
+// cmd/leanstep puts together what the tests of one model tried.
+func report(path string, args []string, last []byte) error {
+	line, err := json.Marshal(map[string]any{"model": args, "seen": json.RawMessage(last)})
+	if err != nil {
+		return fmt.Errorf("the Lean model did not end well: %w", err)
+	}
+	f, err := os.OpenFile(path, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644)
+	if err != nil {
+		return err
+	}
+	_, err = f.Write(append(line, '\n'))
+	return errors.Join(err, f.Close())
 }
 
 // answers asks the model for its answers to one line of events.
@@ -71,8 +92,8 @@ func (m *Model) answers(events []byte) ([]json.RawMessage, error) {
 
 // Run replays events on the Go implementation, each time from its start
 // state, and returns one answer per event. It must not change what the events
-// point to. Events and answers are encoded
-// with encoding/json and have to match what Lean derives.
+// point to. Events and answers are encoded with encoding/json and have to match
+// what Lean derives.
 type Run[E, A any] func(events []E) ([]A, error)
 
 // All tries every sequence of up to depth events, shortest first, so that
@@ -244,3 +265,8 @@ func shrink[E, A any](m *Model, err error, run Run[E, A]) error {
 	}
 	return d
 }
+
+// NotCompared says why operations of the Go implementation are not compared.
+// They are method expressions such as (*Stock).Left, (*Reader)(nil) for all
+// methods of an interface, functions, or a value for a case of a switch.
+func NotCompared(reason string, operations ...any) struct{} { return struct{}{} }
