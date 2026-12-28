@@ -127,8 +127,9 @@ var (
 )
 
 // buildModel builds _leanstep/Main.lean in a Lean package of its own that
-// requires the spec, so that the spec does not have to know about it. It
-// returns the modules of the spec, which it builds too.
+// requires the spec, so that the spec does not have to know about it. The spec
+// may have a module Main, too. It returns the modules of the spec, which it
+// builds too.
 func buildModel(spec, work string) ([]string, error) {
 	config, err := os.ReadFile(filepath.Join(spec, "lakefile.toml"))
 	if err != nil {
@@ -150,14 +151,14 @@ name = "LeanStep"
 
 [[lean_exe]]
 name = "model"
-root = "Main"
+root = "LeanStepMain"
 `, name[1])}
 	for _, name := range []string{"LeanStep.lean", "Inventory.lean"} {
 		if files[name], err = leanstep.Source.ReadFile(name); err != nil {
 			return nil, err
 		}
 	}
-	for to, from := range map[string]string{"lean-toolchain": "lean-toolchain", "Main.lean": "_leanstep/Main.lean"} {
+	for to, from := range map[string]string{"lean-toolchain": "lean-toolchain", "LeanStepMain.lean": "_leanstep/Main.lean"} {
 		if files[to], err = os.ReadFile(filepath.Join(spec, from)); err != nil {
 			return nil, err
 		}

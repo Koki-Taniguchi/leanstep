@@ -171,6 +171,7 @@ func TestCommand(t *testing.T) {
 		"step function excused":    {[]edit{{stockLean, "", stockStep}, {mainLean, "def main", "def skipped := LeanStep.notCompared \"why\" @move\n\ndef main"}}, ""},
 		"changes without a type":   {[]edit{{stockLean, "", door}}, "Stock: Door is changed by Door.widen, Door.open, Door.close, but no type lists these operations"},
 		"proposed step function":   {[]edit{{stockLean, "", door}}, doorStep},
+		"another Main":             {[]edit{{"spec/lakefile.toml", "", "\n[[lean_lib]]\nname = \"Main\"\n"}, {"spec/Main.lean", "", "def other := 0\n"}, {stockLean, "", stockStep}, {mainLean, "def main", "def skipped := LeanStep.notCompared \"why\" @move\n\ndef main"}}, ""},
 		"changes excused":          {[]edit{{stockLean, "", door}, {mainLean, "def main", "def skipped := LeanStep.notCompared \"why\" (@Door.widen, @Door.open, @Door.close)\n\ndef main"}}, ""},
 		"change outside of a step": {[]edit{{stockLean, "", door + "\ninductive Wind where\n  | on\n  | off\n\ndef Door.wind (d : Door) : Wind → Door\n  | .on => d.widen 1\n  | .off => d.close\n"}}, "Stock: Door is changed by Door.open, outside of its step function Door.wind. Make them operations of it:\n\n  | open (a2 : Nat)\n\n  | .open a2 => Door.open s a2\n"},
 

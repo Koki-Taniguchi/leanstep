@@ -69,7 +69,7 @@ def run (env : Environment) (x : MetaM α) : IO α := do
 
 /-- The functions that `Main.lean` gives to `notCompared`. -/
 def excused (env : Environment) : List Name := Id.run do
-  let some idx := env.getModuleIdx? `Main | return []
+  let some idx := env.getModuleIdx? `LeanStepMain | return []
   env.header.moduleData[idx.toNat]!.constants.toList.flatMap fun c =>
     match c.value? with
     | some v => if v.isAppOfArity ``notCompared 3 then v.appArg!.getUsedConstants.toList else []
@@ -98,7 +98,7 @@ def main : List String → IO Unit
   | compared :: modules => do
     initSearchPath (← findSysroot)
     let compared : List String ← IO.ofExcept (Json.parse compared >>= fromJson?)
-    let mut env ← importModules #[{module := `Main}] {}
+    let mut env ← importModules #[{module := `LeanStepMain}] {}
     let excused := excused env
     let mut found := #[]
     -- The last module of a library imports the others.
