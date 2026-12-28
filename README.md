@@ -92,6 +92,23 @@ steps:
 The command also fails if Lean is missing, the model does not build, there are no
 tests, or a test is skipped or compares nothing.
 
+## Writing a spec
+
+A spec does not have to know about leanstep. What it says about something that
+keeps state can be compared as it is, if it is a function of this shape that
+Lean can run:
+
+```lean
+def step (s : State) : Event → State × Answer
+```
+
+- Give `Event` every operation that changes the state. A queue that can only be
+  taken from stays empty, so there is no sequence worth trying.
+- Make `Event` and `Answer` plain data, because they go through JSON. `State`
+  stays in Lean and can be anything, functions included.
+- Leave a decision that depends only on its arguments as it is. It has no order
+  to get wrong, and a table of inputs and answers is enough to check it.
+
 ## Events and answers
 
 They go through `encoding/json` and have to look like what Lean derives: a
