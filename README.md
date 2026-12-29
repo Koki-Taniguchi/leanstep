@@ -69,7 +69,7 @@ func TestStockSteps(t *testing.T) {
 Then run this next to `go.mod`, with Go and Lean installed:
 
 ```sh
-go run github.com/Koki-Taniguchi/leanstep/cmd/leanstep@v0.2.0
+go run github.com/Koki-Taniguchi/leanstep/cmd/leanstep@v0.2.1
 ```
 
 If the spec is not in `spec`, pass its directory as the argument. [example](example)
@@ -86,7 +86,7 @@ steps:
   - uses: leanprover/lean-action@v1
     with:
       lake-package-directory: spec
-  - run: go run github.com/Koki-Taniguchi/leanstep/cmd/leanstep@v0.2.0
+  - run: go run github.com/Koki-Taniguchi/leanstep/cmd/leanstep@v0.2.1
 ```
 
 The command also fails if Lean is missing, the model does not build, there are no
